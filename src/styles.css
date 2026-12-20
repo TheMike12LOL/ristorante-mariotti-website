@@ -157,15 +157,15 @@ body.menu-open .sticky-cta { display: none !important; }
 }
 .hero-title { line-height: 0.92; text-transform: uppercase; padding-bottom: 0.14em; }
 .hero-word {
-  display: flex; font-family: Anton, sans-serif;
-  font-size: clamp(3.6rem, 18.4vw, 17rem); letter-spacing: -0.01em;
+  display: flex; justify-content: space-between; width: 100%; font-family: Anton, sans-serif;
+  font-size: clamp(3.6rem, 23.5vw, 17rem); letter-spacing: -0.01em;
 }
 .hero-letter-mask { overflow: hidden; display: block; }
 .hero-letter { display: block; }
 .hero-pesce {
   display: block; font-family: Anton, sans-serif; color: var(--sun);
-  font-size: clamp(3.6rem, 22vw, 20rem);
-  margin-left: clamp(0px, 7vw, 120px);
+  font-size: clamp(3.6rem, 27vw, 20rem);
+  margin-left: clamp(0px, 4vw, 72px);
   line-height: 0.92; padding-bottom: 0.1em;
 }
 .hero-dish {
