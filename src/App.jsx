@@ -1,429 +1,448 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const PHONE_DISPLAY = '320\u00a0049\u00a09740';
-const PHONE_HREF = 'tel:+393200499740';
-const MAPS_HREF = 'https://www.google.com/maps/search/?api=1&query=Ristorante+Mariotti+Via+Casilina+1746+Roma';
+const PHONE_DISPLAY = '320 049 9740';
+const PHONE_TEL = 'tel:+393200499740';
+const WHATSAPP = '393200499740';
+const MAPS = 'https://www.google.com/maps/search/?api=1&query=Ristorante+Mariotti+Via+Casilina+1746+00133+Roma';
 
-// 0 = domenica … 6 = sabato. Orari Europe/Rome.
-const HOURS = {
-  0: [[12 * 60 + 7, 15 * 60], [19 * 60, 23 * 60]],
-  1: [],
-  2: [[12 * 60 + 30, 15 * 60], [19 * 60, 23 * 60]],
-  3: [[12 * 60 + 30, 15 * 60], [18 * 60, 23 * 60]],
-  4: [[12 * 60, 15 * 60], [19 * 60, 23 * 60]],
-  5: [[12 * 60 + 30, 15 * 60], [18 * 60, 23 * 60]],
-  6: [[11 * 60 + 7, 23 * 60]],
-};
-const DAY_ROWS = [
-  ['Lunedì', 'Chiuso'],
-  ['Martedì', '12:30–15:00 · 19:00–23:00'],
-  ['Mercoledì', '12:30–15:00 · 18:00–23:00'],
-  ['Giovedì', '12:00–15:00 · 19:00–23:00'],
-  ['Venerdì', '12:30–15:00 · 18:00–23:00'],
-  ['Sabato', '11:07–23:00'],
-  ['Domenica', '12:07–15:00 · 19:00–23:00'],
+// Hours exactly as researched (Europe/Rome). Index 0 = Sunday.
+// [open, close] in minutes from midnight. Monday closed.
+const HOURS = [
+  [[12 * 60 + 7, 15 * 60], [19 * 60, 23 * 60]], // Sun
+  [], // Mon
+  [[12 * 60 + 30, 15 * 60], [19 * 60, 23 * 60]], // Tue
+  [[12 * 60 + 30, 15 * 60], [18 * 60, 23 * 60]], // Wed
+  [[12 * 60, 15 * 60], [19 * 60, 23 * 60]], // Thu
+  [[12 * 60 + 30, 15 * 60], [18 * 60, 23 * 60]], // Fri
+  [[11 * 60 + 7, 23 * 60]], // Sat
 ];
+const DAY_NAMES = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+const fmtTime = (mins) =>
+  new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    new Date(2026, 0, 1, Math.floor(mins / 60), mins % 60),
+  );
 
 function romeNow() {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(new Date());
   const get = (t) => parts.find((p) => p.type === t)?.value;
-  const day = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[get('weekday')];
-  return { day, minutes: Number(get('hour')) * 60 + Number(get('minute')) };
-}
-
-function fmtTime(mins) {
-  return new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' })
-    .format(new Date(2026, 0, 1, Math.floor(mins / 60), mins % 60));
+  const dayIdx = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  return { dayIdx, mins: Number(get('hour')) * 60 + Number(get('minute')) };
 }
 
 function openStatus() {
-  const { day, minutes } = romeNow();
-  for (const [open, close] of HOURS[day]) {
-    if (minutes >= open && minutes < close) return { open: true, label: `Aperto ora · chiude alle ${fmtTime(close)}` };
-    if (minutes < open) return { open: false, label: `Chiuso ora · apre oggi alle ${fmtTime(open)}` };
+  const { dayIdx, mins } = romeNow();
+  for (const [open, close] of HOURS[dayIdx]) {
+    if (mins >= open && mins < close) return { open: true, label: `Aperto ora · chiude alle ${fmtTime(close)}` };
   }
-  for (let i = 1; i <= 7; i += 1) {
-    const d = (day + i) % 7;
-    if (HOURS[d].length) {
-      const when = i === 1 ? 'domani' : DAY_ROWS[(d + 6) % 7][0].toLowerCase();
-      return { open: false, label: `Chiuso ora · apre ${when} alle ${fmtTime(HOURS[d][0][0])}` };
+  for (let add = 0; add < 8; add += 1) {
+    const d = (dayIdx + add) % 7;
+    for (const [open] of HOURS[d]) {
+      if (add > 0 || mins < open) {
+        const when = add === 0 ? 'oggi' : add === 1 ? 'domani' : DAY_NAMES[d].toLowerCase();
+        return { open: false, label: `Chiuso ora · riapre ${when} alle ${fmtTime(open)}` };
+      }
     }
   }
   return { open: false, label: 'Chiuso ora' };
 }
 
-const MENU = {
-  antipasti: {
-    label: 'Antipasti',
-    img: 'images/insalata-mare.jpg', alt: 'Insalata di mare con seppie, polpo e sedano', w: 756, h: 504,
-    dishes: [
-      ['Crudo di pesce', 'Il pescato del giorno, servito crudo'],
-      ['Insalata di mare', 'Seppie, polpo e sedano'],
-      ['Polpo e patate', 'Un classico della casa'],
-      ['Cozze con pecorino', 'Cozze gratinate con pecorino'],
-      ['Pesce spada marinato al limone', 'Tagliato fine, marinatura al limone'],
-      ['Seppie e legumi', 'Seppie in umido con legumi'],
+const CHAPTERS = [
+  {
+    id: 'crudo', num: '01', word: 'CRUDO', kicker: 'Antipasti', theme: 'coral',
+    line: 'Si comincia dal mare, senza girarci intorno.',
+    dishes: ['Crudo di pesce', 'Insalata di mare', 'Polpo e patate', 'Cozze con pecorino', 'Seppie e legumi', 'Pesce spada marinato al limone'],
+    photos: [
+      { src: 'images/insalata-mare.jpg', alt: 'Insalata di mare servita al Ristorante Mariotti', caption: 'Insalata di mare', w: 756, h: 504 },
+      { src: 'images/polpo.jpg', alt: 'Polpo servito al Ristorante Mariotti', caption: 'Polpo', w: 756, h: 504 },
     ],
   },
-  primi: {
-    label: 'Primi',
-    img: 'images/calamarata.jpg', alt: 'Calamarata con mazzancolle e scampi', w: 1224, h: 816,
-    dishes: [
-      ['Tonnarelli vongole e pistacchio', 'Il primo più richiesto'],
-      ['Spaghetti allo scoglio', 'Frutti di mare e pomodorino'],
-      ['Spaghetti con vongole', 'Aglio, olio e prezzemolo'],
-      ['Tonnarelli cozze e pachino', 'Cozze e pomodorino pachino'],
-      ['Gnocchi alla crema di scampi', 'Crema di scampi e gnocchi morbidi'],
-      ['Calamarata di mazzancolle e scampi', 'Pasta corta, mazzancolle e scampi'],
+  {
+    id: 'pasta', num: '02', word: 'PASTA', kicker: 'Primi di mare', theme: 'sun',
+    line: 'Tonnarelli, vongole, pistacchio. Il resto è contorno.',
+    dishes: ['Tonnarelli vongole e pistacchio', 'Tonnarelli cozze e pachino', 'Spaghetti con vongole', 'Spaghetti allo scoglio', 'Gnocchi alla crema di scampi', 'Calamarata di mazzancolle e scampi'],
+    photos: [
+      { src: 'images/tonnarelli.jpg', alt: 'Tonnarelli con vongole al Ristorante Mariotti', caption: 'Tonnarelli', w: 1600, h: 1066 },
+      { src: 'images/calamarata.jpg', alt: 'Calamarata con mazzancolle e scampi al Ristorante Mariotti', caption: 'Calamarata', w: 1224, h: 816 },
     ],
   },
-  secondi: {
-    label: 'Secondi',
-    img: 'images/polpo.jpg', alt: 'Polpo rosticciato servito in piatto fondo', w: 756, h: 504,
-    dishes: [
-      ['Grigliata di pesce', 'Pescato alla griglia'],
-      ['Grigliata mista', 'Pesce e crostacei alla griglia'],
-      ['Frittura di calamari', 'Dorata e asciutta'],
-      ['Gamberoni', 'Alla griglia'],
-      ['Salmone con rughetta', 'Salmone scottato e rucola'],
+  {
+    id: 'griglia', num: '03', word: 'GRIGLIA', kicker: 'Secondi', theme: 'deep',
+    line: 'Grigliate, fritture e gamberoni. Diretti.',
+    dishes: ['Grigliata di pesce', 'Frittura di calamari', 'Salmone con rughetta', 'Gamberoni'],
+    photos: [
+      { src: 'images/salmone.jpg', alt: 'Salmone servito al Ristorante Mariotti', caption: 'Salmone', w: 756, h: 504 },
     ],
   },
-};
-const MENU_KEYS = Object.keys(MENU);
+];
 
-export default function App() {
+const NAV = [
+  ['#crudo', 'Crudo'], ['#pasta', 'Pasta'], ['#griglia', 'Griglia'],
+  ['#orari', 'Orari'], ['#prenota', 'Prenota'],
+];
+
+function useOpenStatus() {
   const [status, setStatus] = useState(openStatus);
-  const [navOpen, setNavOpen] = useState(false);
-  const [tab, setTab] = useState(() => {
-    const q = new URLSearchParams(window.location.search).get('menu');
-    return MENU_KEYS.includes(q) ? q : 'antipasti';
-  });
-  const tabRefs = useRef({});
-  const rootRef = useRef(null);
-
   useEffect(() => {
-    const id = setInterval(() => setStatus(openStatus()), 60000);
-    return () => clearInterval(id);
+    const t = setInterval(() => setStatus(openStatus()), 60000);
+    return () => clearInterval(t);
   }, []);
+  return status;
+}
 
+function Header({ status }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeRef = useRef(null);
   useEffect(() => {
-    const onPop = () => {
-      const q = new URLSearchParams(window.location.search).get('menu');
-      if (MENU_KEYS.includes(q)) setTab(q);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  const selectTab = (key, focus = false) => {
-    setTab(key);
-    const url = new URL(window.location.href);
-    url.searchParams.set('menu', key);
-    window.history.pushState({}, '', url);
-    if (focus) tabRefs.current[key]?.focus();
-  };
-
-  const onTabKey = (e) => {
-    const i = MENU_KEYS.indexOf(tab);
-    if (e.key === 'ArrowRight') selectTab(MENU_KEYS[(i + 1) % MENU_KEYS.length], true);
-    if (e.key === 'ArrowLeft') selectTab(MENU_KEYS[(i - 1 + MENU_KEYS.length) % MENU_KEYS.length], true);
-    if (e.key === 'Home') selectTab(MENU_KEYS[0], true);
-    if (e.key === 'End') selectTab(MENU_KEYS[MENU_KEYS.length - 1], true);
-  };
-
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return undefined;
-    let cleanup;
-    let cancelled = false;
-    (async () => {
-      const [{ default: gsap }, { ScrollTrigger }, { default: Lenis }] = await Promise.all([
-        import('gsap'), import('gsap/ScrollTrigger'), import('lenis'),
-      ]);
-      if (cancelled) return;
-      gsap.registerPlugin(ScrollTrigger);
-      const lenis = new Lenis({ duration: 1.05 });
-    lenis.on('scroll', ScrollTrigger.update);
-    const tick = (time) => lenis.raf(time * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-    const ctx = gsap.context(() => {
-      gsap.fromTo('.hero-img', { scale: 1.08 }, { scale: 1, duration: 1.6, ease: 'power3.out' });
-      gsap.utils.toArray('.reveal').forEach((el) => {
-        gsap.fromTo(el, { y: 28, opacity: 0 }, {
-          y: 0, opacity: 1, duration: 0.8, ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 88%' },
-        });
-      });
-      gsap.utils.toArray('.parallax img').forEach((img) => {
-        gsap.fromTo(img, { yPercent: -4 }, {
-          yPercent: 4, ease: 'none',
-          scrollTrigger: { trigger: img.parentElement, start: 'top bottom', end: 'bottom top', scrub: true },
-        });
-      });
-    }, rootRef);
-      cleanup = () => { ctx.revert(); gsap.ticker.remove(tick); lenis.destroy(); };
-    })();
-    return () => { cancelled = true; cleanup?.(); };
-  }, []);
-
-  const todayIdx = (romeNow().day + 6) % 7;
+    if (!menuOpen) return undefined;
+    closeRef.current?.focus();
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [menuOpen]);
 
   return (
-    <div ref={rootRef}>
-      <a className="skip" href="#contenuto">Salta al contenuto</a>
-      <header className="topbar">
-        <a className="brand" href="#inizio" translate="no">Mariotti</a>
-        <nav className="nav-desktop" aria-label="Navigazione principale">
-          <a href="#menu">Menù</a>
-          <a href="#dove">Dove siamo</a>
-          <a href="#orari">Orari</a>
-        </nav>
-        <a className="btn btn-small" href="#prenota">Prenota un tavolo</a>
-        <button
-          type="button" className="burger" aria-expanded={navOpen} aria-controls="nav-mobile"
-          aria-label={navOpen ? 'Chiudi il menù di navigazione' : 'Apri il menù di navigazione'}
-          onClick={() => setNavOpen((v) => !v)}
-        >
-          <span aria-hidden="true" /><span aria-hidden="true" />
-        </button>
-      </header>
-      {navOpen && (
-        <nav id="nav-mobile" className="nav-mobile" aria-label="Navigazione mobile">
-          <a href="#menu" onClick={() => setNavOpen(false)}>Menù</a>
-          <a href="#dove" onClick={() => setNavOpen(false)}>Dove siamo</a>
-          <a href="#orari" onClick={() => setNavOpen(false)}>Orari</a>
-          <a href="#prenota" onClick={() => setNavOpen(false)}>Prenota un tavolo</a>
-          <a href={PHONE_HREF}>Chiama {PHONE_DISPLAY}</a>
-        </nav>
-      )}
-
-      <main id="contenuto">
-        <section className="hero" id="inizio" aria-labelledby="titolo">
-          <div className="hero-media parallax">
-            <img className="hero-img" src="images/hero-paccheri.jpg" alt="Pasta allo scoglio con cozze e frutti di mare" width="1600" height="1066" fetchPriority="high" />
-          </div>
-          <div className="hero-text">
-            <p className="eyebrow">Via Casilina 1746 · Borghesiana, Roma</p>
-            <h1 id="titolo">Ristorante <span translate="no">Mariotti</span></h1>
-            <p className="lede">Specialità di pesce: crudi, primi di mare e grigliate, a pranzo e a cena.</p>
-            <p className="status" aria-live="polite">
-              <span className={status.open ? 'dot dot-open' : 'dot'} aria-hidden="true" />
-              {status.label}
-            </p>
-            <div className="hero-cta">
-              <a className="btn" href="#prenota">Prenota un tavolo</a>
-              <a className="btn btn-ghost" href="#menu">Guarda il menù</a>
-            </div>
-          </div>
-        </section>
-
-        <section className="strip" aria-label="I piatti più amati">
-          <p>“Tonnarelli vongole e pistacchio”</p>
-          <p>“Spaghetti allo scoglio”</p>
-          <p>“Crudo di pesce”</p>
-        </section>
-
-        <section className="section" id="menu" aria-labelledby="menu-titolo">
-          <div className="section-head reveal">
-            <h2 id="menu-titolo">Il menù</h2>
-            <p>Il pescato cambia con il mercato. Per i piatti del giorno e i prezzi, chiama il {PHONE_DISPLAY}.</p>
-          </div>
-          <div className="tabs" role="tablist" aria-label="Sezioni del menù" onKeyDown={onTabKey}>
-            {MENU_KEYS.map((key) => (
-              <button
-                key={key} type="button" role="tab" id={`tab-${key}`}
-                ref={(el) => { tabRefs.current[key] = el; }}
-                aria-selected={tab === key} aria-controls={`panel-${key}`}
-                tabIndex={tab === key ? 0 : -1}
-                className={tab === key ? 'tab tab-active' : 'tab'}
-                onClick={() => selectTab(key)}
-              >
-                {MENU[key].label}
-              </button>
+    <header className="site-header">
+      <a className="brand" href="#top" translate="no">MARIOTTI<span aria-hidden="true">.</span></a>
+      <nav className="header-nav" aria-label="Sezioni">
+        {NAV.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+      </nav>
+      <span className={`status-pill ${status.open ? 'is-open' : 'is-closed'}`}>
+        <span className="status-dot" aria-hidden="true" />
+        {status.open ? 'Aperto ora' : 'Chiuso ora'}
+      </span>
+      <a className="header-call" href={PHONE_TEL}>Chiama</a>
+      <button
+        type="button" className="menu-button" aria-expanded={menuOpen}
+        aria-controls="menu-overlay" aria-label="Apri il menu"
+        onClick={() => setMenuOpen(true)}
+      >
+        <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+      </button>
+      {menuOpen && (
+        <div className="menu-overlay" id="menu-overlay" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" ref={closeRef} className="menu-close" onClick={() => setMenuOpen(false)}>
+            Chiudi ×
+          </button>
+          <nav aria-label="Sezioni">
+            {NAV.map(([href, label], i) => (
+              <a key={href} href={href} onClick={() => setMenuOpen(false)}>
+                <span className="menu-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{label}
+              </a>
             ))}
-          </div>
-          <div className="menu-grid" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} key={tab}>
-            <figure className="menu-photo parallax">
-              <img src={MENU[tab].img} alt={MENU[tab].alt} width={MENU[tab].w} height={MENU[tab].h} loading="lazy" />
-            </figure>
-            <ul className="dishes">
-              {MENU[tab].dishes.map(([name, desc]) => (
-                <li key={name}>
-                  <h3>{name}</h3>
-                  <p>{desc}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section className="section split" aria-labelledby="casa-titolo">
-          <figure className="split-photo parallax reveal">
-            <img src="images/salmone.jpg" alt="Involtini di salmone serviti su piatto bianco" width="756" height="504" loading="lazy" />
-          </figure>
-          <div className="reveal">
-            <h2 id="casa-titolo">Pesce, senza fronzoli</h2>
-            <p>Crudi e cotti per iniziare, i primi di mare che hanno fatto il nome del locale, grigliate e fritture per finire. Una sala semplice ed elegante sulla Casilina, a due passi dalla fermata Borghesiana della metro&nbsp;C.</p>
-            <a className="text-link" href={MAPS_HREF} target="_blank" rel="noreferrer">Apri le indicazioni stradali</a>
-          </div>
-        </section>
-
-        <section className="section" id="prenota" aria-labelledby="prenota-titolo">
-          <div className="section-head reveal">
-            <h2 id="prenota-titolo">Prenota un tavolo</h2>
-            <p>Compila la richiesta: la confermiamo al telefono.</p>
-          </div>
-          <Reservation />
-        </section>
-
-        <section className="section split" id="dove" aria-labelledby="dove-titolo">
-          <div className="reveal">
-            <h2 id="dove-titolo">Dove siamo</h2>
-            <address>
-              Via Casilina, 1746<br />
-              00133 Roma · Borghesiana
-            </address>
-            <p><a className="text-link" href={PHONE_HREF}>{PHONE_DISPLAY}</a></p>
-            <p><a className="text-link" href={MAPS_HREF} target="_blank" rel="noreferrer">Indicazioni stradali</a></p>
-          </div>
-          <div className="reveal" id="orari">
-            <h2>Orari</h2>
-            <table className="hours">
-              <caption className="sr-only">Orari di apertura settimanali</caption>
-              <tbody>
-                {DAY_ROWS.map(([day, hours], i) => (
-                  <tr key={day} className={i === todayIdx ? 'today' : undefined}>
-                    <th scope="row">{day}{i === todayIdx ? ' · oggi' : ''}</th>
-                    <td>{hours}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </main>
-
-      <footer className="footer">
-        <p><span translate="no">Ristorante Mariotti</span> · Via Casilina, 1746 · 00133 Roma · <a href={PHONE_HREF}>{PHONE_DISPLAY}</a></p>
-        <p className="footer-note">Questo sito non usa cookie di profilazione né strumenti di analisi. I dati della prenotazione restano sul tuo telefono finché non ci chiami o ci scrivi.</p>
-      </footer>
-
-      <div className="sticky-cta">
-        <a className="btn btn-ghost" href={PHONE_HREF}>Chiama ora</a>
-        <a className="btn" href="#prenota">Prenota un tavolo</a>
-      </div>
-    </div>
+          </nav>
+          <a className="menu-phone" href={PHONE_TEL}>{PHONE_DISPLAY}</a>
+        </div>
+      )}
+    </header>
   );
 }
 
-function Reservation() {
-  const [form, setForm] = useState({ nome: '', telefono: '', data: '', ora: '20:00', persone: '2', note: '' });
+function Hero({ status }) {
+  const rating = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1 }).format(4.5);
+  const reviews = new Intl.NumberFormat('it-IT').format(834);
+  return (
+    <section className="hero" id="top">
+      <p className="hero-strip">
+        <span>Ristorante · Specialità di pesce</span>
+        <span>Via Casilina 1746 · Roma</span>
+      </p>
+      <h1 className="hero-title">
+        <span className="sr-only">Ristorante Mariotti, specialità di pesce a Roma</span>
+        <span className="hero-word" aria-hidden="true">
+          {'MARIOTTI'.split('').map((ch, i) => (
+            <span className="hero-letter-mask" key={i}><span className="hero-letter">{ch}</span></span>
+          ))}
+        </span>
+        <span className="hero-pesce" aria-hidden="true">PESCE.</span>
+      </h1>
+      <figure className="hero-dish dish-photo">
+        <img src="images/hero-paccheri.jpg" alt="Piatto di pasta con frutti di mare al Ristorante Mariotti"
+          width="1600" height="1066" fetchPriority="high" />
+        <figcaption>Specialità di pesce, tutti i giorni tranne il lunedì</figcaption>
+      </figure>
+      <div className="hero-meta">
+        <p className="hero-status" aria-live="polite">
+          <span className={`status-dot ${status.open ? 'is-open' : 'is-closed'}`} aria-hidden="true" />
+          {status.label}
+        </p>
+        <p className="hero-rating"><strong>{rating}</strong> su Google · {reviews} recensioni</p>
+        <div className="hero-ctas">
+          <a className="btn btn-sun" href="#prenota">Prenota un tavolo</a>
+          <a className="btn btn-outline" href={PHONE_TEL}>Chiama {PHONE_DISPLAY}</a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Chapter({ chapter }) {
+  return (
+    <section className={`chapter theme-${chapter.theme}`} id={chapter.id} aria-labelledby={`${chapter.id}-title`}>
+      <p className="chapter-kicker"><span aria-hidden="true">{chapter.num}</span> {chapter.kicker}</p>
+      <h2 className="chapter-word" id={`${chapter.id}-title`}>{chapter.word}</h2>
+      <p className="chapter-line reveal">{chapter.line}</p>
+      <div className={`chapter-grid ${chapter.photos.length === 1 ? 'one-photo' : ''}`}>
+        <ul className="dish-list">
+          {chapter.dishes.map((dish, i) => (
+            <li className="dish-row reveal" key={dish}>
+              <span className="dish-index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="dish-name">{dish}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="chapter-photos">
+          {chapter.photos.map((p) => (
+            <figure className="dish-photo reveal" key={p.src}>
+              <img src={p.src} alt={p.alt} width={p.w} height={p.h} loading="lazy" />
+              <figcaption>{p.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SalaOrari({ status }) {
+  const today = romeNow().dayIdx;
+  const order = [2, 3, 4, 5, 6, 0, 1]; // Tue..Mon
+  return (
+    <section className="sala" id="orari" aria-labelledby="orari-title">
+      <p className="chapter-kicker dark"><span aria-hidden="true">04</span> La sala · Orari · Dove</p>
+      <h2 className="chapter-word dark" id="orari-title">VIENI A TROVARCI</h2>
+      <figure className="sala-photo dish-photo reveal">
+        <img src="images/sala.jpg" alt="La sala del Ristorante Mariotti con i tavoli apparecchiati"
+          width="1200" height="800" loading="lazy" />
+        <figcaption>Via Casilina 1746, 00133 Roma · zona Borghesiana, Metro C Borghesiana</figcaption>
+      </figure>
+      <div className="sala-grid">
+        <div className="hours reveal">
+          <h3>Orari</h3>
+          <p className="hero-status dark" aria-live="polite">
+            <span className={`status-dot ${status.open ? 'is-open' : 'is-closed'}`} aria-hidden="true" />
+            {status.label}
+          </p>
+          <table className="hours-table">
+            <caption className="sr-only">Orari di apertura settimanali</caption>
+            <tbody>
+              {order.map((d) => (
+                <tr key={d} className={d === today ? 'is-today' : ''}>
+                  <th scope="row">{DAY_NAMES[d]}{d === today ? <span className="today-tag">oggi</span> : null}</th>
+                  <td>{HOURS[d].length === 0 ? 'Chiuso' : HOURS[d].map(([o, c]) => `${fmtTime(o)}–${fmtTime(c)}`).join(' · ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="sala-side">
+          <p className="big-rating reveal">
+            <span className="big-rating-num" data-rating="4.5">4,5</span>
+            <span>su Google<br />{new Intl.NumberFormat('it-IT').format(834)} recensioni</span>
+          </p>
+          <address className="reveal">
+            <strong>Ristorante Mariotti</strong><br />
+            Via Casilina, 1746<br />00133 Roma
+          </address>
+          <div className="sala-ctas reveal">
+            <a className="btn btn-ink" href={MAPS} target="_blank" rel="noreferrer">Indicazioni stradali</a>
+            <a className="btn btn-coral" href={PHONE_TEL}>Chiama {PHONE_DISPLAY}</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const TIME_OPTIONS = ['12:30', '13:00', '13:30', '14:00', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'];
+
+function Prenota() {
+  const params = new URLSearchParams(window.location.search);
+  const [form, setForm] = useState({
+    nome: '', telefono: '',
+    data: params.get('data') || '', ora: params.get('ora') || '20:00',
+    persone: params.get('persone') || '2', note: '',
+  });
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(false);
-  const refs = useRef({});
-
-  useEffect(() => {
-    const dirty = !sent && (form.nome || form.telefono || form.data || form.note);
-    if (!dirty) return undefined;
-    const warn = (e) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [form, sent]);
+  const formRef = useRef(null);
 
   const set = (key) => (e) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-    setErrors((err) => ({ ...err, [key]: undefined }));
+    const next = { ...form, [key]: e.target.value };
+    setForm(next);
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+    if (['data', 'ora', 'persone'].includes(key)) {
+      const p = new URLSearchParams(window.location.search);
+      p.set(key, e.target.value);
+      history.replaceState(null, '', `${window.location.pathname}?${p}${window.location.hash}`);
+    }
   };
 
-  const preview = useMemo(() => {
-    const date = form.data
-      ? new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const todayStr = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()), []);
+  const dateLabel = form.data
+    ? new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
         .format(new Date(`${form.data}T12:00:00`))
-      : 'data da scegliere';
-    const people = new Intl.NumberFormat('it-IT').format(Number(form.persone) || 0);
-    return `${form.nome || 'Il tuo nome'} · ${people} ${Number(form.persone) === 1 ? 'persona' : 'persone'} · ${date} alle ${form.ora}`;
-  }, [form]);
+    : 'scegli la data';
 
-  const submit = (e) => {
+  const message = `Ciao, sono ${form.nome || '…'}. Vorrei prenotare un tavolo per ${form.persone} ${Number(form.persone) === 1 ? 'persona' : 'persone'} ${form.data ? dateLabel : ''} alle ${form.ora}.${form.note ? ` Note: ${form.note}` : ''}`;
+  const waLink = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
+
+  const validate = () => {
+    const errs = {};
+    if (!form.nome.trim()) errs.nome = 'Scrivi il tuo nome, così sappiamo a chi intestare il tavolo.';
+    if (!/^[+\d][\d\s]{7,}$/.test(form.telefono.trim())) errs.telefono = 'Scrivi un numero di telefono valido, per esempio 333 123 4567.';
+    if (!form.data) errs.data = 'Scegli la data della prenotazione.';
+    else if (form.data < todayStr) errs.data = 'Questa data è già passata: scegli un giorno da oggi in poi.';
+    else if (new Date(`${form.data}T12:00:00`).getDay() === 1) errs.data = 'Il lunedì siamo chiusi: scegli un altro giorno.';
+    if (!form.persone || Number(form.persone) < 1 || Number(form.persone) > 30) errs.persone = 'Indica da 1 a 30 persone. Per gruppi più grandi chiama il ristorante.';
+    return errs;
+  };
+
+  const onSubmit = (e) => {
     e.preventDefault();
-    const err = {};
-    if (form.nome.trim().length < 2) err.nome = 'Scrivi il nome per la prenotazione, ad esempio “Marco”.';
-    if (!/^[+\d][\d\s]{7,}$/.test(form.telefono.trim())) err.telefono = 'Scrivi un numero valido, ad esempio 333 123 4567.';
-    if (!form.data) err.data = 'Scegli il giorno della prenotazione.';
-    else if (new Date(`${form.data}T23:59:59`) < new Date()) err.data = 'Scegli un giorno da oggi in poi.';
-    if (!form.ora) err.ora = 'Scegli l’orario di arrivo.';
-    const p = Number(form.persone);
-    if (!Number.isInteger(p) || p < 1 || p > 30) err.persone = 'Scrivi quante persone siete, da 1 a 30.';
-    setErrors(err);
-    const first = ['nome', 'telefono', 'data', 'ora', 'persone'].find((k) => err[k]);
-    if (first) { refs.current[first]?.focus(); return; }
+    const errs = validate();
+    setErrors(errs);
+    const first = Object.keys(errs)[0];
+    if (first) {
+      formRef.current?.querySelector(`[name="${first}"]`)?.focus();
+      return;
+    }
+    window.open(waLink, '_blank', 'noopener');
     setSent(true);
   };
 
-  if (sent) {
-    const text = encodeURIComponent(`Ciao, vorrei prenotare un tavolo. ${preview}. Telefono: ${form.telefono}.${form.note ? ` Note: ${form.note}` : ''}`);
-    return (
-      <div className="thanks" aria-live="polite">
-        <span className="thanks-check" aria-hidden="true">✓</span>
-        <h3>Richiesta pronta</h3>
-        <p>{preview}. Inviacela o chiamaci per confermare il tavolo.</p>
-        <div className="hero-cta">
-          <a className="btn" href={`https://wa.me/393200499740?text=${text}`} target="_blank" rel="noreferrer">Invia su WhatsApp</a>
-          <a className="btn btn-ghost" href={PHONE_HREF}>Chiama {PHONE_DISPLAY}</a>
-        </div>
-        <button type="button" className="text-link as-button" onClick={() => setSent(false)}>Modifica la richiesta</button>
-      </div>
-    );
-  }
-
-  const field = (key, label, input) => (
-    <div className="field">
-      <label htmlFor={`f-${key}`}>{label}</label>
-      {input}
-      {errors[key] && <p className="error" id={`e-${key}`} role="alert">{errors[key]}</p>}
-    </div>
+  const fieldError = (key) => errors[key] && (
+    <p className="field-error" id={`err-${key}`} role="alert">{errors[key]}</p>
   );
-  const described = (key) => (errors[key] ? `e-${key}` : undefined);
+  const describedBy = (key) => (errors[key] ? `err-${key}` : undefined);
 
   return (
-    <form className="form" onSubmit={submit} noValidate>
-      <div className="form-grid">
-        {field('nome', 'Nome', (
-          <input id="f-nome" name="nome" type="text" autoComplete="name" placeholder="Ad esempio Marco…"
-            value={form.nome} onChange={set('nome')} ref={(el) => { refs.current.nome = el; }}
-            aria-invalid={Boolean(errors.nome)} aria-describedby={described('nome')} />
-        ))}
-        {field('telefono', 'Telefono', (
-          <input id="f-telefono" name="telefono" type="tel" autoComplete="tel" inputMode="tel" spellCheck={false}
-            placeholder="Ad esempio 333 123 4567…" value={form.telefono} onChange={set('telefono')}
-            ref={(el) => { refs.current.telefono = el; }}
-            aria-invalid={Boolean(errors.telefono)} aria-describedby={described('telefono')} />
-        ))}
-        {field('data', 'Giorno', (
-          <input id="f-data" name="data" type="date" autoComplete="off" value={form.data} onChange={set('data')}
-            ref={(el) => { refs.current.data = el; }}
-            aria-invalid={Boolean(errors.data)} aria-describedby={described('data')} />
-        ))}
-        {field('ora', 'Orario', (
-          <input id="f-ora" name="ora" type="time" autoComplete="off" value={form.ora} onChange={set('ora')}
-            ref={(el) => { refs.current.ora = el; }}
-            aria-invalid={Boolean(errors.ora)} aria-describedby={described('ora')} />
-        ))}
-        {field('persone', 'Persone', (
-          <input id="f-persone" name="persone" type="number" inputMode="numeric" min="1" max="30" autoComplete="off"
-            value={form.persone} onChange={set('persone')} ref={(el) => { refs.current.persone = el; }}
-            aria-invalid={Boolean(errors.persone)} aria-describedby={described('persone')} />
-        ))}
-        {field('note', 'Note (facoltativo)', (
-          <input id="f-note" name="note" type="text" autoComplete="off" placeholder="Allergie, seggiolone, tavolo fuori…"
-            value={form.note} onChange={set('note')} />
-        ))}
+    <section className="prenota" id="prenota" aria-labelledby="prenota-title">
+      <p className="chapter-kicker"><span aria-hidden="true">05</span> Prenotazioni</p>
+      <h2 className="chapter-word" id="prenota-title">PRENOTA</h2>
+      <p className="chapter-line reveal">Compila, controlla il biglietto, invia. Oppure chiama: rispondiamo noi.</p>
+      {sent ? (
+        <div className="thankyou reveal" aria-live="polite">
+          <p className="thankyou-big">Fatto.</p>
+          <p>Si è aperto WhatsApp con la tua richiesta pronta da inviare. Se non si è aperto, chiama il <a href={PHONE_TEL}>{PHONE_DISPLAY}</a> e prenoti in un minuto.</p>
+          <button type="button" className="btn btn-sun" onClick={() => setSent(false)}>Modifica la richiesta</button>
+        </div>
+      ) : (
+        <div className="prenota-grid">
+          <form className="book-form" ref={formRef} onSubmit={onSubmit} noValidate>
+            <div className="field">
+              <label htmlFor="f-nome">Nome</label>
+              <input id="f-nome" name="nome" type="text" autoComplete="name" placeholder="Il tuo nome…"
+                value={form.nome} onChange={set('nome')} aria-invalid={!!errors.nome} aria-describedby={describedBy('nome')} />
+              {fieldError('nome')}
+            </div>
+            <div className="field">
+              <label htmlFor="f-telefono">Telefono</label>
+              <input id="f-telefono" name="telefono" type="tel" autoComplete="tel" inputMode="tel" spellCheck={false}
+                placeholder="333 123 4567…" value={form.telefono} onChange={set('telefono')}
+                aria-invalid={!!errors.telefono} aria-describedby={describedBy('telefono')} />
+              {fieldError('telefono')}
+            </div>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="f-data">Data</label>
+                <input id="f-data" name="data" type="date" min={todayStr} autoComplete="off"
+                  value={form.data} onChange={set('data')} aria-invalid={!!errors.data} aria-describedby={describedBy('data')} />
+                {fieldError('data')}
+              </div>
+              <div className="field">
+                <label htmlFor="f-ora">Ora</label>
+                <select id="f-ora" name="ora" value={form.ora} onChange={set('ora')} autoComplete="off">
+                  {TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="f-persone">Persone</label>
+                <input id="f-persone" name="persone" type="number" min="1" max="30" inputMode="numeric" autoComplete="off"
+                  value={form.persone} onChange={set('persone')} aria-invalid={!!errors.persone} aria-describedby={describedBy('persone')} />
+                {fieldError('persone')}
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="f-note">Note <span className="optional">(facoltative)</span></label>
+              <textarea id="f-note" name="note" rows="3" autoComplete="off" placeholder="Allergie, seggiolone, tavolo fuori…"
+                value={form.note} onChange={set('note')} />
+            </div>
+            <button type="submit" className="btn btn-sun btn-big">Invia la richiesta su WhatsApp</button>
+            <a className="btn btn-outline-light btn-big" href={PHONE_TEL}>Oppure chiama {PHONE_DISPLAY}</a>
+          </form>
+          <aside className="ticket" aria-label="Anteprima della prenotazione">
+            <p className="ticket-head" translate="no">MARIOTTI · PESCE.</p>
+            <p className="ticket-row"><span>Nome</span><strong>{form.nome || 'Il tuo nome'}</strong></p>
+            <p className="ticket-row"><span>Quando</span><strong>{dateLabel} · {form.ora}</strong></p>
+            <p className="ticket-row"><span>Persone</span><strong>{form.persone || '—'}</strong></p>
+            <p className="ticket-row"><span>Dove</span><strong>Via Casilina 1746, Roma</strong></p>
+            <p className="ticket-foot">La prenotazione è confermata solo quando il ristorante risponde.</p>
+          </aside>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="footer-cols">
+        <address>
+          <strong>Ristorante Mariotti</strong><br />
+          Via Casilina, 1746 · 00133 Roma<br />
+          <a href={PHONE_TEL}>{PHONE_DISPLAY}</a>
+        </address>
+        <nav aria-label="Sezioni a piè di pagina">
+          {NAV.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+        </nav>
+        <div className="footer-social">
+          <a href="https://www.instagram.com/ristorante_mariotti" target="_blank" rel="noreferrer">Instagram</a>
+          <a href="https://www.facebook.com/Ristorante-Mariotti-102664794780365" target="_blank" rel="noreferrer">Facebook</a>
+          <a href={MAPS} target="_blank" rel="noreferrer">Indicazioni</a>
+        </div>
       </div>
-      <p className="preview" aria-live="polite"><span>Anteprima:</span> {preview}</p>
-      <button type="submit" className="btn btn-submit">Prepara la prenotazione</button>
-    </form>
+      <p className="privacy-note">
+        Privacy in breve: questo sito non usa cookie di profilazione e non raccoglie dati.
+        La richiesta di prenotazione parte dal tuo telefono, via WhatsApp o chiamata.
+        I caratteri tipografici sono caricati da Google Fonts.
+      </p>
+      <p className="footer-word" aria-hidden="true" translate="no">MARIOTTI</p>
+    </footer>
+  );
+}
+
+export default function App() {
+  const status = useOpenStatus();
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    let cleanup;
+    let cancelled = false;
+    import('./motion.js').then(({ initMotion }) => {
+      if (!cancelled) cleanup = initMotion();
+    }).catch(() => {});
+    return () => { cancelled = true; cleanup?.(); };
+  }, []);
+
+  return (
+    <>
+      <a className="skip-link" href="#main">Salta al contenuto</a>
+      <Header status={status} />
+      <main id="main">
+        <Hero status={status} />
+        {CHAPTERS.map((c) => <Chapter key={c.id} chapter={c} />)}
+        <SalaOrari status={status} />
+        <Prenota />
+      </main>
+      <Footer />
+      <nav className="sticky-cta" aria-label="Azioni rapide">
+        <a href={PHONE_TEL}>Chiama</a>
+        <a href="#prenota" className="sticky-main">Prenota</a>
+        <a href={MAPS} target="_blank" rel="noreferrer">Indicazioni</a>
+      </nav>
+    </>
   );
 }
