@@ -64,7 +64,6 @@ const CHAPTERS = [
     dishes: ['Tonnarelli vongole e pistacchio', 'Tonnarelli cozze e pachino', 'Spaghetti con vongole', 'Spaghetti allo scoglio', 'Gnocchi alla crema di scampi', 'Calamarata di mazzancolle e scampi'],
     photos: [
       { src: 'images/tonnarelli.jpg', alt: 'Tonnarelli con vongole al Ristorante Mariotti', caption: 'Tonnarelli', w: 1600, h: 1066 },
-      { src: 'images/calamarata.jpg', alt: 'Calamarata con mazzancolle e scampi al Ristorante Mariotti', caption: 'Calamarata', w: 1224, h: 816 },
     ],
   },
   {
@@ -100,7 +99,8 @@ function Header({ status }) {
     const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    document.body.classList.add('menu-open');
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; document.body.classList.remove('menu-open'); };
   }, [menuOpen]);
 
   return (
@@ -212,10 +212,10 @@ function SalaOrari({ status }) {
   return (
     <section className="sala" id="orari" aria-labelledby="orari-title">
       <p className="chapter-kicker dark"><span aria-hidden="true">04</span> La sala · Orari · Dove</p>
-      <h2 className="chapter-word dark" id="orari-title">VIENI A TROVARCI</h2>
+      <h2 className="chapter-word dark" id="orari-title"><span>VIENI A</span><span>TROVARCI</span></h2>
       <figure className="sala-photo dish-photo reveal">
-        <img src="images/sala.jpg" alt="La sala del Ristorante Mariotti con i tavoli apparecchiati"
-          width="1200" height="800" loading="lazy" />
+        <img src="images/calamarata.jpg" alt="Calamarata con mazzancolle e scampi al Ristorante Mariotti"
+          width="1224" height="816" loading="lazy" />
         <figcaption>Via Casilina 1746, 00133 Roma · zona Borghesiana, Metro C Borghesiana</figcaption>
       </figure>
       <div className="sala-grid">
@@ -231,7 +231,9 @@ function SalaOrari({ status }) {
               {order.map((d) => (
                 <tr key={d} className={d === today ? 'is-today' : ''}>
                   <th scope="row">{DAY_NAMES[d]}{d === today ? <span className="today-tag">oggi</span> : null}</th>
-                  <td>{HOURS[d].length === 0 ? 'Chiuso' : HOURS[d].map(([o, c]) => `${fmtTime(o)}–${fmtTime(c)}`).join(' · ')}</td>
+                  <td>{HOURS[d].length === 0 ? 'Chiuso' : HOURS[d].map(([o, c]) => (
+                    <span className="hours-range" key={o}>{fmtTime(o)}–{fmtTime(c)}</span>
+                  ))}</td>
                 </tr>
               ))}
             </tbody>

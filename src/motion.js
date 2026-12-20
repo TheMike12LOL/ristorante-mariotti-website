@@ -22,50 +22,45 @@ export function initMotion() {
         if (target) {
           e.preventDefault();
           history.replaceState(null, '', id);
-          lenis.scrollTo(target, { offset: -64 });
+          lenis.scrollTo(target, { offset: -88 });
         }
       }
     });
   });
 
   // Hero: MARIOTTI letters slam up, PESCE. slides in, dish settles tilted.
+  // Near-final start states: hero is readable immediately, never washed out.
   gsap.from('.hero-letter', {
-    yPercent: 115,
-    duration: 0.85,
+    yPercent: 22,
+    duration: 0.7,
     ease: 'power4.out',
-    stagger: 0.045,
+    stagger: 0.04,
   });
-  gsap.from('.hero-pesce', { xPercent: -8, opacity: 0, duration: 0.9, delay: 0.25, ease: 'power3.out' });
-  gsap.from('.hero-dish', { y: 90, rotate: 3, opacity: 0, duration: 1, delay: 0.35, ease: 'power3.out' });
-  gsap.from('.hero-meta > *', { y: 24, opacity: 0, duration: 0.6, delay: 0.55, stagger: 0.08, ease: 'power3.out' });
+  gsap.from('.hero-pesce', { xPercent: -2, opacity: 0.92, duration: 0.7, ease: 'power3.out' });
+  gsap.from('.hero-dish', { y: 20, rotate: -0.4, opacity: 0.96, duration: 0.8, ease: 'power3.out' });
+  gsap.from('.hero-meta > *', { y: 10, opacity: 0.94, duration: 0.55, stagger: 0.06, ease: 'power3.out' });
 
-  // Giant chapter words drift sideways as you scroll through them.
+  // Chapter words stay on the shared left margin (no sideways drift that
+  // pushed GRIGLIA/PRENOTA off-alignment); a slight vertical settle instead.
   gsap.utils.toArray('.chapter-word').forEach((el) => {
-    gsap.fromTo(el, { xPercent: 2 }, {
-      xPercent: -6,
+    gsap.fromTo(el, { y: 26 }, {
+      y: 0,
       ease: 'none',
-      scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: 0.6 },
+      scrollTrigger: { trigger: el, start: 'top bottom', end: 'top 55%', scrub: 0.6 },
     });
   });
-
-  // Dish photos parallax inside their frames, slight counter-rotation.
-  gsap.utils.toArray('.chapter .dish-photo img, .sala-photo img').forEach((img) => {
-    gsap.fromTo(img, { yPercent: -6, scale: 1.14 }, {
-      yPercent: 6,
-      scale: 1.14,
-      ease: 'none',
-      scrollTrigger: { trigger: img.closest('.dish-photo'), start: 'top bottom', end: 'bottom top', scrub: 0.6 },
-    });
-  });
+  // No photo parallax scaling: it cropped dishes (salmon halved). Photos keep
+  // their full 3:2 frame; the reveal below provides the motion.
 
   // Masked reveals for dish rows and blocks, once.
   gsap.utils.toArray('.reveal').forEach((el) => {
     gsap.from(el, {
-      y: 44,
-      opacity: 0,
-      duration: 0.75,
+      y: 26,
+      opacity: 0.25,
+      duration: 0.7,
       ease: 'power3.out',
-      scrollTrigger: { trigger: el, start: 'top 88%', once: true },
+      immediateRender: false,
+      scrollTrigger: { trigger: el, start: 'top 92%', once: true },
     });
   });
 
@@ -86,7 +81,7 @@ export function initMotion() {
 
   // Footer wordmark rises out of the crop.
   gsap.from('.footer-word', {
-    yPercent: 45,
+    yPercent: 16,
     ease: 'none',
     scrollTrigger: { trigger: '.site-footer', start: 'top bottom', end: 'bottom bottom', scrub: 0.6 },
   });
