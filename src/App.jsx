@@ -18,7 +18,7 @@ const DAY_NAMES = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 
 
 const SCENES = [
   {
-    id: 'mariotti',
+    id: 'mariotti', pos: '48% 64%',
     img: 'images/hero-paccheri.jpg',
     w: 1600, h: 1066,
     alt: 'Paccheri allo scoglio con cozze e pomodorini',
@@ -28,7 +28,7 @@ const SCENES = [
     accent: 'sun',
   },
   {
-    id: 'insalata-di-mare',
+    id: 'insalata-di-mare', pos: '50% 46%',
     img: 'images/insalata-mare.jpg',
     w: 756, h: 504,
     alt: 'Insalata di mare con gamberi e verdure',
@@ -38,7 +38,7 @@ const SCENES = [
     accent: 'coral',
   },
   {
-    id: 'polpo',
+    id: 'polpo', pos: '54% 44%',
     img: 'images/polpo.jpg',
     w: 756, h: 504,
     alt: 'Polpo servito in piatto',
@@ -48,7 +48,7 @@ const SCENES = [
     accent: 'aqua',
   },
   {
-    id: 'tonnarelli',
+    id: 'tonnarelli', pos: '42% 58%',
     img: 'images/tonnarelli.jpg',
     w: 1600, h: 1066,
     alt: 'Tonnarelli con vongole',
@@ -58,7 +58,7 @@ const SCENES = [
     accent: 'sun',
   },
   {
-    id: 'calamarata',
+    id: 'calamarata', pos: '38% 58%',
     img: 'images/calamarata.jpg',
     w: 1224, h: 816,
     alt: 'Calamarata con mazzancolle e scampi',
@@ -68,7 +68,7 @@ const SCENES = [
     accent: 'coral',
   },
   {
-    id: 'salmone',
+    id: 'salmone', pos: '50% 42%',
     img: 'images/salmone.jpg',
     w: 756, h: 504,
     alt: 'Involtini di salmone',
@@ -199,6 +199,7 @@ export default function App() {
         </p>
       </div>
 
+      {active < total - 1 && (
       <nav className="dots" aria-label="Schermate">
         {[...SCENES.map((s) => s.title), 'PRENOTA'].map((label, i) => (
           <button
@@ -211,6 +212,7 @@ export default function App() {
           />
         ))}
       </nav>
+      )}
 
       {active < total - 1 && (
         <button type="button" className="chrome-book" onClick={() => goTo(total - 1)}>
@@ -235,6 +237,7 @@ export default function App() {
               alt={scene.alt}
               fetchPriority={i === 0 ? 'high' : undefined}
               loading={i === 0 ? undefined : 'lazy'}
+              style={{ objectPosition: scene.pos }}
             />
             <div className="caption">
               <p className="kicker">{scene.kicker}</p>
